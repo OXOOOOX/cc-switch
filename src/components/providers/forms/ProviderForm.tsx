@@ -13,7 +13,6 @@ import type {
   ProviderCategory,
   ProviderMeta,
   ProviderTestConfig,
-  ProviderProxyConfig,
   ClaudeApiFormat,
   ClaudeApiKeyField,
 } from "@/types";
@@ -192,9 +191,6 @@ export function ProviderForm({
   const [testConfig, setTestConfig] = useState<ProviderTestConfig>(
     () => initialData?.meta?.testConfig ?? { enabled: false },
   );
-  const [proxyConfig, setProxyConfig] = useState<ProviderProxyConfig>(
-    () => initialData?.meta?.proxyConfig ?? { enabled: false },
-  );
   const [pricingConfig, setPricingConfig] = useState<{
     enabled: boolean;
     costMultiplier?: string;
@@ -231,7 +227,6 @@ export function ProviderForm({
       supportsFullUrl ? (initialData?.meta?.isFullUrl ?? false) : false,
     );
     setTestConfig(initialData?.meta?.testConfig ?? { enabled: false });
-    setProxyConfig(initialData?.meta?.proxyConfig ?? { enabled: false });
     setPricingConfig({
       enabled:
         initialData?.meta?.costMultiplier !== undefined ||
@@ -812,6 +807,9 @@ export function ProviderForm({
     const isCodexOauthProvider =
       templatePreset?.providerType === "codex_oauth" ||
       initialData?.meta?.providerType === "codex_oauth";
+    const isGeminiOauthProvider =
+      templatePreset?.providerType === "gemini_oauth" ||
+      initialData?.meta?.providerType === "gemini_oauth";
     // GitHub Copilot 必须先登录才能添加
     if (isCopilotProvider && !isCopilotAuthenticated) {
       toast.error(
@@ -833,7 +831,7 @@ export function ProviderForm({
 
     if (category !== "official" && category !== "cloud_provider") {
       if (appId === "claude") {
-        if (!isCodexOauthProvider && !baseUrl.trim()) {
+        if (!baseUrl.trim()) {
           toast.error(
             t("providerForm.endpointRequired", {
               defaultValue: "非官方供应商请填写 API 端点",
@@ -841,7 +839,12 @@ export function ProviderForm({
           );
           return;
         }
-        if (!isCopilotProvider && !isCodexOauthProvider && !apiKey.trim()) {
+        if (
+          !isCopilotProvider &&
+          !isCodexOauthProvider &&
+          !isGeminiOauthProvider &&
+          !apiKey.trim()
+        ) {
           toast.error(
             t("providerForm.apiKeyRequired", {
               defaultValue: "非官方供应商请填写 API Key",
@@ -1075,7 +1078,6 @@ export function ProviderForm({
           ? selectedGitHubAccountId
           : undefined,
       testConfig: testConfig.enabled ? testConfig : undefined,
-      proxyConfig: proxyConfig.enabled ? proxyConfig : undefined,
       costMultiplier: pricingConfig.enabled
         ? pricingConfig.costMultiplier
         : undefined,
@@ -1084,17 +1086,20 @@ export function ProviderForm({
           ? pricingConfig.pricingModelSource
           : undefined,
       apiFormat:
-        appId === "claude" && category !== "official"
+        appId === "claude" &&
+        (category !== "official" || isGeminiOauthProvider)
           ? localApiFormat
           : undefined,
       apiKeyField:
         appId === "claude" &&
-        category !== "official" &&
+        (category !== "official" || isGeminiOauthProvider) &&
         localApiKeyField !== "ANTHROPIC_AUTH_TOKEN"
           ? localApiKeyField
           : undefined,
       isFullUrl:
-        supportsFullUrl && category !== "official" && localIsFullUrl
+        supportsFullUrl &&
+        (category !== "official" || isGeminiOauthProvider) &&
+        localIsFullUrl
           ? true
           : undefined,
     };
@@ -1543,13 +1548,19 @@ export function ProviderForm({
                 templatePreset?.providerType === "codex_oauth" ||
                 initialData?.meta?.providerType === "codex_oauth"
               }
+              isGeminiOauthPreset={
+                templatePreset?.providerType === "gemini_oauth" ||
+                initialData?.meta?.providerType === "gemini_oauth"
+              }
               usesOAuth={
                 templatePreset?.requiresOAuth === true ||
                 templatePreset?.providerType === "github_copilot" ||
                 initialData?.meta?.providerType === "github_copilot" ||
                 baseUrl.includes("githubcopilot.com") ||
                 templatePreset?.providerType === "codex_oauth" ||
-                initialData?.meta?.providerType === "codex_oauth"
+                initialData?.meta?.providerType === "codex_oauth" ||
+                templatePreset?.providerType === "gemini_oauth" ||
+                initialData?.meta?.providerType === "gemini_oauth"
               }
               isCopilotAuthenticated={isCopilotAuthenticated}
               selectedGitHubAccountId={selectedGitHubAccountId}
@@ -1847,10 +1858,8 @@ export function ProviderForm({
             appId !== "openclaw" && (
               <ProviderAdvancedConfig
                 testConfig={testConfig}
-                proxyConfig={proxyConfig}
                 pricingConfig={pricingConfig}
                 onTestConfigChange={setTestConfig}
-                onProxyConfigChange={setProxyConfig}
                 onPricingConfigChange={setPricingConfig}
               />
             )}
